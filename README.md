@@ -2,7 +2,7 @@
 
 This project extends the [TanStack Query customer directory](https://github.com/kaakshayalakshmi/react-customer-management-tanstack-query). Select a customer, open details and edit a name. The directory highlights the same customer when you return.
 
-[Implementation specification (Word)](Redux_Implementation_Specification.docx)
+[Read the implementation specification](Implementation.md) · [Download the Word document](https://raw.githubusercontent.com/kaakshayalakshmi/react-customer-management-redux-toolkit/41a0b14f13cccd2566bc44438fa5d4d6749218c2/Redux_Implementation_Specification.docx)
 
 ## Run on your computer
 
