@@ -1,244 +1,124 @@
+import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
 import type { RootState } from "../app/store";
 import { selectCustomer } from "../features/customers/customerSlice";
-import { useState } from "react";
-import {
-  App,
-  Alert,
-  Avatar,
-  Button,
-  Empty,
-  Input,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-} from "antd";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
-import { Outlet, useNavigate } from "react-router-dom";
 import { useCustomers, useDeleteCustomer } from "../hooks/useCustomers";
-import { formatCustomerId, type Customer } from "../types/customer";
+import { formatCustomerId } from "../types/customer";
 
 export default function CustomerList() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { selectedId, lastChange } = useSelector(
     (state: RootState) => state.customers,
   );
-  const navigate = useNavigate();
-  const { message } = App.useApp();
-  const {
-    data: customers = [],
-    isLoading,
-    isFetching,
-    error,
-    refetch,
-  } = useCustomers();
+  const customers = useCustomers();
   const remove = useDeleteCustomer();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All");
 
-  const query = search.trim().toLowerCase();
-  const filtered = [...customers].reverse().filter((customer) => {
-    const code = formatCustomerId(customer.id).toLowerCase();
-    const matches = /^\d+$/.test(query)
-      ? String(customer.id) === query || code === "c" + query
-      : code.includes(query) ||
-        customer.name.toLowerCase().includes(query) ||
-        customer.pan.toLowerCase().includes(query);
-
-    return matches && (status === "All" || customer.status === status);
+  const filtered = (customers.data || []).filter((customer) => {
+    const text =
+      customer.name + " " + customer.pan + " " + formatCustomerId(customer.id);
+    return (
+      text.toLowerCase().includes(search.toLowerCase().trim()) &&
+      (status === "All" || customer.status === status)
+    );
   });
 
-  function handleDelete(id: number) {
-    remove.mutate(id, {
-      onSuccess: () => message.success("Customer deleted."),
-      onError: (error) => message.error(error.message),
-    });
+  function openCustomer(id: number, edit = false) {
+    dispatch(selectCustomer(id));
+    navigate("/customers/" + id + (edit ? "/edit" : ""));
   }
 
-  function actions(customer: Customer) {
-    function openCustomer(suffix = "") {
-      dispatch(selectCustomer(customer.id));
-      navigate("/customers/" + customer.id + suffix);
+  async function handleDelete(id: number) {
+    if (window.confirm("Delete this customer?")) {
+      remove.mutate(id);
     }
-    return (
-      <Space size={4}>
-        <Button
-          type="text"
-          title="View"
-          aria-label="View"
-          icon={<EyeOutlined />}
-          onClick={() => openCustomer()}
-        />
-        <Button
-          type="text"
-          title="Edit"
-          aria-label="Edit"
-          icon={<EditOutlined />}
-          onClick={() => openCustomer("/edit")}
-        />
-        <Popconfirm
-          title={"Delete " + customer.name + "?"}
-          description="This will remove the customer record."
-          okText="Delete"
-          okButtonProps={{ danger: true }}
-          onConfirm={() => handleDelete(customer.id)}
-        >
-          <Button
-            danger
-            type="text"
-            title="Delete"
-            aria-label="Delete"
-            icon={<DeleteOutlined />}
-            disabled={remove.isPending}
-          />
-        </Popconfirm>
-      </Space>
-    );
   }
 
   return (
-    <>
-      <div className="heading">
+    <section>
+      <div className="toolbar">
         <h1>Customer directory</h1>
-        <Button
-          type="primary"
-          size="large"
-          aria-label="Add customer"
-          icon={<PlusOutlined />}
-          onClick={() => navigate("/customers/new")}
-        >
+        <Link className="button" to="/customers/new">
           Add customer
-        </Button>
+        </Link>
       </div>
-      <section className="directory">
-        <div className="toolbar">
-          <Input
-            allowClear
-            prefix={<SearchOutlined />}
-            aria-label="Search customers"
-            placeholder="Search by name, ID or PAN"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Select
-            aria-label="Filter by status"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "All", label: "All statuses" },
-              { value: "Active" },
-              { value: "Inactive" },
-            ]}
-          />
-          <Button
-            aria-label="Refresh"
-            icon={<ReloadOutlined />}
-            loading={isFetching}
-            onClick={() => refetch()}
-          >
-            Refresh
-          </Button>
-        </div>
-        {lastChange && (
-          <p className="change" role="status">
-            Last change · {formatCustomerId(lastChange.id)} {lastChange.action}
-          </p>
-        )}
-        {error && (
-          <Alert
-            type="error"
-            showIcon
-            message={error.message}
-            description={
-              customers.length > 0 ? "Showing the last saved list." : undefined
-            }
-            action={<Button onClick={() => refetch()}>Retry</Button>}
-          />
-        )}
-        <Table<Customer>
-          key={query + ":" + status}
-          rowKey="id"
-          rowClassName={(customer) =>
-            customer.id === selectedId ? "selected" : ""
-          }
-          loading={isLoading || remove.isPending}
-          dataSource={filtered}
-          pagination={{
-            pageSize: 5,
-            showSizeChanger: false,
-            showTotal: (total, range) =>
-              range.join("–") + " of " + total + " customers",
-          }}
-          locale={{
-            emptyText: (
-              <Empty
-                description={
-                  error
-                    ? "List unavailable"
-                    : customers.length
-                      ? "No matching customers"
-                      : "Add your first customer"
-                }
-              />
-            ),
-          }}
-          columns={[
-            {
-              title: "Customer",
-              render: (_, customer) => {
-                const initials = customer.name
-                  .split(/\s+/)
-                  .map((word) => word[0])
-                  .join("")
-                  .slice(0, 2);
-                return (
-                  <div className="person">
-                    <Avatar className="initials">{initials}</Avatar>
-                    <div>
-                      <strong>{customer.name}</strong>
-                      <small>
-                        {formatCustomerId(customer.id)}
-                        {customer.id === selectedId && " · Selected"}
-                      </small>
-                    </div>
-                  </div>
-                );
-              },
-            },
-            { title: "PAN", dataIndex: "pan", responsive: ["lg"] },
-            { title: "Mobile", dataIndex: "mobile", responsive: ["md"] },
-            {
-              title: "Status",
-              dataIndex: "status",
-              responsive: ["sm"],
-              render: (value) => (
-                <Tag
-                  className={value === "Active" ? "active" : "inactive"}
-                  bordered={false}
-                >
-                  {value}
-                </Tag>
-              ),
-            },
-            {
-              title: "Actions",
-              width: 148,
-              align: "center",
-              render: (_, customer) => actions(customer),
-            },
-          ]}
+      <div className="toolbar">
+        <input
+          aria-label="Search customers"
+          placeholder="Search name, ID or PAN"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
-      </section>
-      <Outlet />
-    </>
+        <select
+          aria-label="Filter by status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          <option>All</option>
+          <option>Active</option>
+          <option>Inactive</option>
+        </select>
+        <button onClick={() => customers.refetch()}>Refresh</button>
+      </div>
+      {lastChange && (
+        <p role="status">
+          {formatCustomerId(lastChange.id)} {lastChange.action}
+        </p>
+      )}
+      {customers.isLoading && <p>Loading customers...</p>}
+      {customers.error && <p role="alert">{customers.error.message}</p>}
+      {remove.error && <p role="alert">{remove.error.message}</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>PAN</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((customer) => (
+              <tr
+                key={customer.id}
+                className={customer.id === selectedId ? "selected" : ""}
+              >
+                <td>
+                  {customer.name}
+                  <small>
+                    {formatCustomerId(customer.id)}
+                    {customer.id === selectedId && " • Selected"}
+                  </small>
+                </td>
+                <td>{customer.pan}</td>
+                <td>{customer.status}</td>
+                <td className="actions">
+                  <button onClick={() => openCustomer(customer.id)}>
+                    View
+                  </button>
+                  <button onClick={() => openCustomer(customer.id, true)}>
+                    Edit
+                  </button>
+                  <button
+                    className="danger"
+                    disabled={remove.isPending}
+                    onClick={() => handleDelete(customer.id)}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!customers.isLoading && !customers.error && filtered.length === 0 && (
+        <p>No customers found.</p>
+      )}
+    </section>
   );
 }

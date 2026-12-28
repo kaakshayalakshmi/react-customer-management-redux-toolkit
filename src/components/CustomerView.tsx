@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { Link, useParams } from "react-router-dom";
 import type { RootState } from "../app/store";
 import { selectCustomer } from "../features/customers/customerSlice";
-import { Alert, Badge, Button, Descriptions, Modal, Spin } from "antd";
-import { useNavigate, useParams } from "react-router-dom";
-import CustomerForm from "./CustomerForm";
 import { useCustomer } from "../hooks/useCustomers";
 import { formatCustomerId } from "../types/customer";
+import CustomerForm from "./CustomerForm";
 
 export default function CustomerView({
   editing = false,
@@ -14,88 +13,63 @@ export default function CustomerView({
   editing?: boolean;
 }) {
   const { id } = useParams();
-  const navigate = useNavigate();
   const dispatch = useDispatch();
   const selectedId = useSelector(
     (state: RootState) => state.customers.selectedId,
   );
   const routeId = Number(id);
+  const validId = Number.isInteger(routeId) && routeId > 0;
 
-  // Restore selection when a details link opens directly or after a refresh.
+  // Restore the Redux selection when the screen is refreshed.
   useEffect(() => {
-    dispatch(
-      selectCustomer(
-        Number.isSafeInteger(routeId) && routeId > 0 ? routeId : null,
-      ),
-    );
-  }, [dispatch, routeId]);
+    dispatch(selectCustomer(validId ? routeId : null));
+  }, [dispatch, routeId, validId]);
 
-  const customerId = selectedId === routeId ? selectedId : 0;
-  const { data: customer, error, isLoading, refetch } = useCustomer(customerId);
-  const close = () => navigate("/customers");
-
-  if (Number.isSafeInteger(routeId) && routeId > 0 && !customerId) {
-    return <Spin aria-label="Selecting customer" />;
-  }
-
-  if (isLoading || !customer) {
+  const result = useCustomer(selectedId === routeId ? routeId : 0);
+  if (!validId)
     return (
-      <Modal open title="Customer details" onCancel={close} footer={null}>
-        {isLoading ? (
-          <Spin aria-label="Loading customer" />
-        ) : (
-          <Alert
-            type="error"
-            showIcon
-            message={error?.message ?? "Invalid customer ID."}
-            action={
-              error ? (
-                <Button onClick={() => refetch()}>Retry</Button>
-              ) : undefined
-            }
-          />
-        )}
-        <Button className="back" onClick={close}>
-          Back to customers
-        </Button>
-      </Modal>
+      <p>
+        Invalid customer ID. <Link to="/customers">Back</Link>
+      </p>
     );
-  }
+  if (selectedId !== routeId || result.isLoading)
+    return <p>Loading customer...</p>;
+  if (!result.data)
+    return (
+      <p>
+        {result.error?.message || "Customer not found."}{" "}
+        <Link to="/customers">Back</Link>
+      </p>
+    );
 
+  const customer = result.data;
   if (editing) return <CustomerForm key={customer.id} customer={customer} />;
 
   return (
-    <Modal
-      open
-      title={"Customer details · " + formatCustomerId(customer.id)}
-      onCancel={close}
-      cancelText="Close"
-      okText="Edit customer"
-      onOk={() => navigate("/customers/" + customer.id + "/edit")}
-    >
-      {error && <Alert type="warning" message={error.message} />}
-      <Descriptions
-        column={1}
-        bordered
-        size="small"
-        items={[
-          { label: "Full name", children: customer.name },
-          { label: "PAN", children: customer.pan },
-          { label: "Date of birth", children: customer.dob },
-          { label: "Mobile", children: customer.mobile },
-          { label: "Email", children: customer.email },
-          { label: "Address", children: customer.address },
-          {
-            label: "Status",
-            children: (
-              <Badge
-                status={customer.status === "Active" ? "success" : "default"}
-                text={customer.status}
-              />
-            ),
-          },
-        ]}
-      />
-    </Modal>
+    <section>
+      <h1>Customer details – {formatCustomerId(customer.id)}</h1>
+      <dl>
+        <dt>Full name</dt>
+        <dd>{customer.name}</dd>
+        <dt>PAN</dt>
+        <dd>{customer.pan}</dd>
+        <dt>Date of birth</dt>
+        <dd>{customer.dob}</dd>
+        <dt>Mobile</dt>
+        <dd>{customer.mobile}</dd>
+        <dt>Email</dt>
+        <dd>{customer.email}</dd>
+        <dt>Address</dt>
+        <dd>{customer.address}</dd>
+        <dt>Status</dt>
+        <dd>{customer.status}</dd>
+      </dl>
+      <div className="toolbar">
+        <Link to="/customers">Back to customers</Link>
+        <Link className="button" to={"/customers/" + customer.id + "/edit"}>
+          Edit customer
+        </Link>
+      </div>
+    </section>
   );
 }
